@@ -50,7 +50,7 @@
   </div>
 
 <script type="module">
-import { ESPLoader, Transport } from "https://cdn.jsdelivr.net/npm/esptool-js@0.5.1/dist/esptool-web.js";
+import { ESPLoader, Transport } from "https://cdn.jsdelivr.net/npm/esptool-js@0.6.1/bundle.js";
 const $ = id => document.getElementById(id);
 const log = m => { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; };
 $("device").onchange = () => refresh();
