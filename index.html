@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>opsec88 // Web Flasher</title>
+<style>
+  :root{ --green:#39ff14; --purple:#7a3cff; --bg:#0a0a0f; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:"Courier New",monospace; background:var(--bg); color:var(--green);
+        display:flex; flex-direction:column; align-items:center; padding:24px; }
+  h1{ letter-spacing:2px; text-shadow:0 0 8px var(--green); }
+  h1 span{ color:var(--purple); }
+  .box{ width:100%; max-width:680px; border:1px solid #1c3a14; border-radius:10px; padding:18px; margin:12px 0;
+        background:#0d0d14; box-shadow:0 0 18px #0c1a08 inset; }
+  label{ display:block; margin:10px 0 4px; color:#9affb0; }
+  select,input[type=file]{ width:100%; background:#07070b; color:var(--green); border:1px solid #1c3a14;
+        padding:10px; border-radius:6px; font-family:inherit; }
+  button{ margin-top:14px; width:100%; background:var(--green); color:#04130a; border:0; padding:12px;
+        font-weight:bold; letter-spacing:1px; border-radius:6px; cursor:pointer; }
+  button:disabled{ opacity:.4; cursor:not-allowed; }
+  #log{ margin-top:14px; white-space:pre-wrap; font-size:12px; color:#7dffa0; max-height:240px; overflow:auto;
+        background:#050507; border:1px solid #142a0e; padding:10px; border-radius:6px; }
+  .note{ font-size:12px; color:#6a6a7a; line-height:1.5; }
+  a{ color:var(--purple); }
+</style>
+</head>
+<body>
+  <h1>opsec88 <span>//</span> WEB FLASHER</h1>
+  <div class="box">
+    <p class="note">Flash opsec88 ESP32 / ESP8266 / RP2040 firmware straight from the browser over USB
+    (WebSerial + esptool-js). No CLI. Works on Chrome/Edge. For the CM4 eMMC image (Evil Dark Pi OS)
+    use <code>rpiboot</code> on a host — browsers can't do that.</p>
+
+    <label>Project / device</label>
+    <select id="device">
+      <option value="">-- pick a target --</option>
+      <option value="parasite-esp8266">Parasite — ESP8266 broker</option>
+      <option value="deathstalker-esp32">DeathStalker — ESP32 CC1101/IR co-proc</option>
+      <option value="blackwidow-esp32c6">Black Widow — ESP32-C6 (CC1101 + BLE)</option>
+      <option value="deathstalker-pico">DeathStalker — Pico 2 W BadUSB (UF2)</option>
+    </select>
+
+    <label>Firmware binary (.bin / .uf2)</label>
+    <input id="file" type="file"/>
+
+    <button id="flash" disabled>CONNECT & FLASH</button>
+    <div id="log">idle. pick a device + firmware, then connect.
+</div>
+  </div>
+
+<script type="module">
+import { ESPLoader, Transport } from "https://cdn.jsdelivr.net/npm/esptool-js@0.5.1/dist/esptool-web.js";
+const $ = id => document.getElementById(id);
+const log = m => { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; };
+$("device").onchange = () => refresh();
+$("file").onchange = () => refresh();
+function refresh(){ $("flash").disabled = !($("device").value && $("file").files.length); }
+
+$("flash").onclick = async () => {
+  try{
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    const transport = new Transport(port);
+    const esploader = new ESPLoader(transport, { log });
+    log("connecting...");
+    await esploader.main();
+    const buf = await $("file").files[0].arrayBuffer();
+    const data = new Uint8Array(buf);
+    const dev = $("device").value;
+    const off = dev === "deathstalker-pico" ? 0x10000
+              : dev === "blackwidow-esp32c6" ? 0x0 : 0x10000;
+    log(`flashing ${$("file").files[0].name} @ 0x${off.toString(16)}`);
+    await esploader.writeFlash({ offset: off, data, flashSize: "keep" });
+    log("DONE. reboot the device.");
+    await port.close();
+  }catch(e){ log("ERR: " + e.message); }
+};
+</script>
+</body>
+</html>
